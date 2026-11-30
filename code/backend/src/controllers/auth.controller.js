@@ -18,8 +18,11 @@ async function register(req, res) {
   if (!name || !phone || !password || !role) {
     return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'name, phone, password, and role are required' } });
   }
-  if (!['farmer', 'provider', 'admin'].includes(role)) {
-    return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'role must be farmer, provider, or admin' } });
+  if (!['farmer', 'provider', 'labourer', 'admin'].includes(role)) {
+    return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'role must be farmer, provider, or labourer' } });
+  }
+  if (role === 'admin') {
+    return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Administrator accounts must be provisioned by the system owner.' } });
   }
   if (role === 'provider' && !['farmer', 'mechanic'].includes(providerType)) {
     return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'providerType must be farmer or mechanic for providers' } });
@@ -45,7 +48,7 @@ async function login(req, res) {
   }
 
   const user = await userModel.findByPhone(phone);
-  if (!user) {
+  if (!user || user.is_active === false) {
     return res.status(401).json({ error: { code: 'INVALID_CREDENTIALS', message: 'invalid phone or password' } });
   }
 

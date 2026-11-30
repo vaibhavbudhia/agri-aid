@@ -8,7 +8,7 @@ async function create({ farmerId, equipmentType, description, latitude, longitud
     `INSERT INTO breakdown_reports (farmer_id, equipment_type, description, latitude, longitude, required_time)
      VALUES ($1, $2, $3, $4, $5, $6)
      RETURNING *`,
-    [farmerId, equipmentType, description || null, latitude || null, longitude || null, requiredTime || null]
+    [farmerId, equipmentType, description || null, latitude ?? null, longitude || null, requiredTime || null]
   );
   return rows[0];
 }

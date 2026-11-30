@@ -1,8 +1,10 @@
-// Admin: scheme rule management, listing moderation. Not implemented — Phase 6.
-
-async function manageSchemes(req, res) {
-  // TODO: CRUD on schemes table (admin only, via requireAuth + role check)
-  res.status(501).json({ error: 'not implemented' });
-}
-
-module.exports = { manageSchemes };
+const db=require('../config/db');
+const adminError=(res,message='Invalid request.')=>res.status(400).json({error:{code:'VALIDATION_ERROR',message}});
+async function listSchemes(req,res){res.json({results:(await db.query('SELECT * FROM schemes ORDER BY name')).rows});}
+async function createScheme(req,res){const {name,description='',eligibility_rules={},required_documents=[]}=req.body;if(!name?.trim())return adminError(res,'Scheme name is required.');const {rows}=await db.query('INSERT INTO schemes(name,description,eligibility_rules,required_documents,created_by) VALUES($1,$2,$3,$4,$5) RETURNING *',[name.trim(),description,eligibility_rules,required_documents,req.user.id]);res.status(201).json(rows[0]);}
+async function updateScheme(req,res){const {name,description,eligibility_rules,required_documents,is_active}=req.body;const {rows}=await db.query(`UPDATE schemes SET name=COALESCE($2,name),description=COALESCE($3,description),eligibility_rules=COALESCE($4,eligibility_rules),required_documents=COALESCE($5,required_documents),is_active=COALESCE($6,is_active),last_updated=now() WHERE id=$1 RETURNING *`,[req.params.id,name?.trim()||null,description??null,eligibility_rules??null,required_documents??null,is_active??null]);if(!rows[0])return res.status(404).json({error:{code:'NOT_FOUND',message:'Scheme not found.'}});res.json(rows[0]);}
+async function listClaims(req,res){res.json({results:(await db.query('SELECT c.*,u.name AS farmer_name,u.region FROM insurance_claims c JOIN users u ON u.id=c.farmer_id ORDER BY c.updated_at DESC')).rows});}
+async function updateClaim(req,res){if(!['under_review','documents_pending','approved','rejected'].includes(req.body.status))return adminError(res,'Choose a valid claim status.');const {rows}=await db.query('UPDATE insurance_claims SET status=$2,updated_at=now() WHERE id=$1 RETURNING *',[req.params.id,req.body.status]);if(!rows[0])return res.status(404).json({error:{code:'NOT_FOUND',message:'Claim not found.'}});res.json(rows[0]);}
+async function listUsers(req,res){res.json({results:(await db.query('SELECT id,name,phone,email,role,region,is_active,created_at FROM users ORDER BY created_at DESC')).rows});}
+async function deactivateUser(req,res){if(req.params.id===req.user.id)return res.status(400).json({error:{code:'VALIDATION_ERROR',message:'You cannot deactivate your own administrator account.'}});const {rows}=await db.query('UPDATE users SET is_active=false WHERE id=$1 RETURNING id,name,is_active',[req.params.id]);if(!rows[0])return res.status(404).json({error:{code:'NOT_FOUND',message:'User not found.'}});res.json(rows[0]);}
+module.exports={listSchemes,createScheme,updateScheme,listClaims,updateClaim,listUsers,deactivateUser};

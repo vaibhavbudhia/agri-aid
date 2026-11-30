@@ -5,6 +5,7 @@ import apiRequest from '../api/client';
 const ROLES = [
   { value: 'farmer', icon: '🌾', title: 'Farmer', desc: 'Find equipment and get help when you need it.' },
   { value: 'provider', icon: '🛠️', title: 'Provider', desc: 'Offer equipment or skilled repair services.' },
+  { value: 'labourer', icon: '🧑🏽‍🌾', title: 'Labourer', desc: 'Find nearby farm work and respond to requests.' },
 ];
 const PROVIDER_TYPES = [
   { value: 'farmer', icon: '🚜', title: 'Equipment owner', desc: 'Share machinery with nearby farmers.' },

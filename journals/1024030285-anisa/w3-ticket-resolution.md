@@ -14,3 +14,5 @@ Ran `node migrate.js` against a real local Postgres 16 install and confirmed
 all 13 tables via `\dt` — not just written SQL, actually executed and
 verified. Used UUID primary keys with `gen_random_uuid()` (pgcrypto) and
 CHECK constraints for enum-like fields since we're not using an ORM.
+
+> **Update (30 Nov 2026):** the schema has since grown to 15 tables (migrations 001–011); see [Week 8](w8-ticket-resolution.md).

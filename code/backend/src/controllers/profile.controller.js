@@ -11,4 +11,11 @@ async function getProfile(req, res) {
   res.json(user);
 }
 
-module.exports = { getProfile };
+async function updateProfile(req,res) {
+  const { name, region } = req.body;
+  if (!name?.trim()) return res.status(400).json({error:{code:'VALIDATION_ERROR',message:'Name is required.'}});
+  const { rows } = await require('../config/db').query('UPDATE users SET name=$1,region=$2 WHERE id=$3 RETURNING id,name,phone,email,role,provider_type,region,created_at',[name.trim(),region?.trim()||null,req.user.id]);
+  res.json(rows[0]);
+}
+
+module.exports = { getProfile, updateProfile };

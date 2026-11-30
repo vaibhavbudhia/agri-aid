@@ -1,13 +1,5 @@
-// Insurance claim creation + document upload. Not implemented — Phase 5.
-
-async function createClaim(req, res) {
-  // TODO: insert insurance_claims row
-  res.status(501).json({ error: 'not implemented' });
-}
-
-async function uploadClaimDocument(req, res) {
-  // TODO: upload file to Supabase Storage, insert claim_documents row
-  res.status(501).json({ error: 'not implemented' });
-}
-
-module.exports = { createClaim, uploadClaimDocument };
+const db=require('../config/db');const claims=require('../models/claim.model');
+async function listClaims(req,res){if(req.user.role==='admin'){const rows=(await db.query('SELECT c.*,u.name AS farmer_name FROM insurance_claims c JOIN users u ON u.id=c.farmer_id ORDER BY c.updated_at DESC')).rows;return res.json({results:rows});}if(req.user.role!=='farmer')return res.status(403).json({error:{code:'FORBIDDEN',message:'Only farmers can access insurance claims.'}});res.json({results:await claims.list(req.user.id)});}
+async function createClaim(req,res){const x=req.body;if(req.user.role!=='farmer')return res.status(403).json({error:{code:'FORBIDDEN',message:'Only farmers can submit claims.'}});if(!x.crop?.trim()||!x.incident_date||!x.damage_description?.trim())return res.status(400).json({error:{code:'VALIDATION_ERROR',message:'Crop, incident date and damage description are required.'}});const c=await claims.create({farmerId:req.user.id,crop:x.crop.trim(),incidentDate:x.incident_date,latitude:x.latitude ?? null,longitude:x.longitude||null,damageDescription:x.damage_description.trim(),supportingDetails:x.supporting_details?.trim()||''});res.status(201).json(c);}
+async function uploadClaimDocument(req,res){if(!req.body?.file_url)return res.status(400).json({error:{code:'VALIDATION_ERROR',message:'A document URL is required.'}});const own=await db.query('SELECT farmer_id FROM insurance_claims WHERE id=$1',[req.params.id]);if(!own.rows[0])return res.status(404).json({error:{code:'NOT_FOUND',message:'Claim not found.'}});if(own.rows[0].farmer_id!==req.user.id&&req.user.role!=='admin')return res.status(403).json({error:{code:'FORBIDDEN',message:'You can only add documents to your own claim.'}});res.status(201).json(await claims.addDocument(req.params.id,req.body.file_url));}
+module.exports={createClaim,uploadClaimDocument,listClaims};

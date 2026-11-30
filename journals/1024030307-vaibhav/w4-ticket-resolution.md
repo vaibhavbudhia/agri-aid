@@ -10,3 +10,5 @@
 6/6 backend tests passing. Repo cleanup (branches per person, clean
 main, .gitignore for node_modules) is the immediate next task before
 deployment — no point deploying a repo that's mid-merge-conflict.
+
+> **Update (30 Nov 2026):** AGR-42 (repo cleanup) and AGR-43 (deployment) were not recorded as finished; deployment and CI are still open — see [Week 8](w8-ticket-resolution.md).

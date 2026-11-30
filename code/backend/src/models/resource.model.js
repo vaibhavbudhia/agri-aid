@@ -8,7 +8,7 @@ async function create({ providerId, type, description, usageCharge, latitude, lo
     `INSERT INTO resources (provider_id, type, description, usage_charge, latitude, longitude)
      VALUES ($1, $2, $3, $4, $5, $6)
      RETURNING *`,
-    [providerId, type, description || null, usageCharge, latitude || null, longitude || null]
+    [providerId, type, description || null, usageCharge, latitude ?? null, longitude || null]
   );
   return rows[0];
 }
@@ -17,6 +17,7 @@ async function list({ type, providerId, availableFrom, availableTo } = {}) {
   const conditions = [];
   const params = [];
 
+  conditions.push('r.is_active = true');
   if (type) {
     params.push(type);
     conditions.push(`type = $${params.length}`);
@@ -59,6 +60,15 @@ async function findById(id) {
   return rows[0] || null;
 }
 
+async function updateOwned(id,providerId,{type,description,usageCharge}) {
+  const {rows}=await db.query(`UPDATE resources SET type=COALESCE($3,type),description=COALESCE($4,description),usage_charge=COALESCE($5,usage_charge) WHERE id=$1 AND provider_id=$2 AND is_active=true RETURNING *`,[id,providerId,type||null,description??null,usageCharge??null]);
+  return rows[0]||null;
+}
+async function retireOwned(id,providerId) {
+  const {rows}=await db.query(`UPDATE resources SET is_active=false WHERE id=$1 AND provider_id=$2 AND is_active=true RETURNING id`,[id,providerId]);
+  return rows[0]||null;
+}
+
 async function addAvailability(resourceId, startTime, endTime) {
   const { rows } = await db.query(
     `INSERT INTO resource_availability (resource_id, start_time, end_time)
@@ -97,6 +107,8 @@ module.exports = {
   create,
   list,
   findById,
+  updateOwned,
+  retireOwned,
   addAvailability,
   listAvailability,
   isWithinDeclaredAvailability,

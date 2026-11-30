@@ -694,7 +694,10 @@ textarea:focus-visible {
 }
 
 .status-pending,
-.status-open {
+.status-open,
+.status-submitted,
+.status-under_review,
+.status-documents_pending {
   background: #fdf1dd;
   color: #8a5f14;
 }
@@ -709,6 +712,21 @@ textarea:focus-visible {
   background: var(--danger-bg);
   color: var(--danger);
 }
+
+.status-approved,
+.status-completed,
+.status-matched {
+  background: var(--ok-bg);
+  color: var(--brand-dark);
+}
+
+.provider-listing-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.provider-listing-actions .btn-block { flex-basis:100%; }
+.scheme-card { display:flex; flex-direction:column; gap:8px; }
+.scheme-criteria { background:var(--bg); border-radius:var(--radius-sm); padding:12px; margin:6px 0; font-size:.9rem; }
+.scheme-criteria p { margin:.35rem 0 0; }
+.admin-tabs { display:flex; gap:8px; margin-bottom:20px; flex-wrap:wrap; }
+.profile-edit-form { max-width:520px; }
 
 .status-completed {
   background: #eef0eb;

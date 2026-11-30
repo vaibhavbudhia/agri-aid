@@ -1,74 +1,51 @@
-# AgriAid — Plan
+# AgriAid — Project Plan and Delivery Status
 
-*One document. This is the only planning file — everything else lives as
-actual code (see `code/backend` and `code/frontend`) or weekly logs (see
-`journals/`).*
+## Purpose
 
-## What we're building
-A platform that helps farmers do three things: share/book farm machinery,
-track farm income and expenses, and get help with government schemes and
-insurance claims. Full reasoning is in [`../project-proposal/`](../project-proposal/).
+AgriAid is a role-based web application for farm equipment sharing, repair coordination, farm operations, financial records, government-scheme discovery, and crop-insurance claim organisation. It supports farmers, providers, labourers, and administrators.
 
-## Process we're following
-**Agile-Incremental Hybrid**, 12 weeks, 6 phases of 2 weeks each:
+## Delivery status
 
-| Phase | Weeks | What ships |
+| Module | Status | Key capability |
 |---|---|---|
-| 1. Requirements & Design | 1–2 | Scope locked, schema drafted, screens planned |
-| 2. Foundation | 3–4 | Auth, DB, base API/frontend wiring |
-| 3. Community Resource Network | 5–6 | Resource listing, booking, breakdown reports |
-| 4. Farm Operations & Financial Mgmt | 7–8 | Labour matching, farm ledger |
-| 5. Government Benefits & Claims | 9–10 | Scheme matching, insurance claims |
-| 6. Integration | 11–12 | Testing, bug-fixing, deployment |
+| Foundation | Complete | Registration, login, JWT authentication, protected profiles, role checks |
+| Community Resource Network | Complete | Resource listings, availability, bookings, conflict prevention, repair workflow |
+| Farm Operations | Complete | Labour requests/offers, applications, farm ledger, seasonal summaries |
+| Benefits and Claims | Complete | Scheme catalogue, regional guidance, saved interest, insurance-claim records |
+| Administration | Complete | Scheme management, claims review, user listing/deactivation |
 
-Each module phase is a working, demoable increment — not just code sitting
-unintegrated until the end.
+## Architecture
 
-## How the code is organized
+```text
+React + Vite frontend (port 5173)
+             │ HTTP / JSON + Bearer JWT
+Node.js + Express API (port 4000)
+             │
+PostgreSQL / Supabase
 ```
-code/
-├── backend/           Express API
-│   └── src/
-│       ├── routes/      URL → controller mapping, one file per module
-│       ├── controllers/ Request handling logic, one file per module
-│       ├── models/       Data shape for each entity (DB access comes in Phase 2)
-│       └── middleware/   Auth/JWT checks
-└── frontend/
-    ├── landing.html     Working showcase page (see below)
-    └── src/
-        ├── pages/        One file per screen
-        ├── components/    Shared UI pieces
-        └── api/            Wrapper for calling the backend
+
+The browser uses `code/frontend/src/api/client.js` for API calls. Express routes use `requireAuth` for protected data and enforce role checks in controllers or route middleware.
+
+## Database migrations
+
+Migrations are SQL files in `code/backend/migrations/`, run in filename order by `npm run migrate`.
+
+- `001–005`: identities, resources, bookings, operations, benefits and claims
+- `006–008`: provider/service workflows and farm-operations completion
+- `009`: profiles, administration, and benefits completion
+- `010`: resource active-status fix and government-scheme catalogue
+- `011`: insurance-claim supporting details
+
+Do not edit a migration that has already run against a shared database. Add the next numbered migration instead.
+
+## Quality checks
+
+```powershell
+cd code\backend
+npm test
+cd ..\frontend
+npm run build
+npm test
 ```
-Right now these files are **stubs** — they define the shape (function
-names, routes, props) but don't yet do real work. Each phase fills in one
-slice of this structure with working logic.
 
-## What's actually working right now
-- `code/frontend/landing.html` — finished landing page, open directly in a browser
-- **Auth end-to-end** — register, login, JWT-protected profile route
-- **Community Resource Network, end-to-end** — list a resource, search/filter,
-  request a booking, provider accept/reject, transactional conflict
-  detection (tested: overlapping bookings correctly rejected with 409),
-  breakdown reporting with nearby-mechanic matching
-- **Real frontend** — Vite + React, working pages for all of the above,
-  tested in an actual browser against the real backend and database
-- CI runs migrations + tests against a real Postgres service container
-
-Still stubbed (`501`, not yet built): labour matching, farm ledger,
-schemes, claims, admin. Those are Phases 4-5.
-
-## Tech stack
-Frontend: React + Tailwind (planned) · Backend: Node.js + Express ·
-Database: PostgreSQL via Supabase · Hosting: Vercel (frontend) /
-Render (backend)
-
-## Team & ownership
-| Member | Owns |
-|---|---|
-| Anisa Arora | Frontend |
-| Lovish Bansal | Backend |
-| Neha Bansal | Database |
-| Vaibhav Budhia | DevOps / Integration |
-
-Weekly ticket-level logs: [`../journals/`](../journals/)
+See [SETUP.md](SETUP.md), [API_REFERENCE.md](API_REFERENCE.md), and [DATA_MODEL.md](DATA_MODEL.md).

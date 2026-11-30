@@ -8,13 +8,16 @@ import { IconHome, IconSearch, IconCalendar, IconWrench, IconLifeBuoy, IconLogOu
 
 const LINKS = [
   { to: '/dashboard', label: 'Overview', icon: IconHome, roles: ['farmer', 'provider', 'admin'] },
-  { to: '/resources', label: 'Explore equipment', icon: IconSearch, roles: ['farmer', 'admin'] },
+  { to: '/resources',  label: 'Explore equipment', icon: IconSearch, roles: ['farmer'] },
   { to: '/resources', label: 'My listings', icon: IconSearch, roles: ['provider'] },
   { to: '/bookings', label: 'My bookings', icon: IconCalendar, roles: ['farmer', 'provider', 'admin'] },
-  { to: '/breakdowns', label: 'Report breakdown', icon: IconWrench, roles: ['farmer', 'admin'] },
+  { to: '/breakdowns', label: 'Report breakdown',  icon: IconWrench, roles: ['farmer'] },
   { to: '/repair-queue', label: 'Repair queue', icon: IconWrench, roles: ['provider'] },
-  { to: '/labour', label: 'Labour exchange', icon: IconCalendar, roles: ['farmer', 'provider', 'admin'] },
+  { to: '/labour', label: 'Labour exchange', icon: IconCalendar, roles: ['farmer', 'provider', 'labourer', 'admin'] },
   { to: '/ledger', label: 'Farm ledger', icon: IconRupee, roles: ['farmer'] },
+  { to: '/schemes', label: 'Government schemes', icon: IconLifeBuoy, roles: ['farmer', 'admin'] },
+  { to: '/claims', label: 'Insurance claims', icon: IconWrench, roles: ['farmer', 'admin'] },
+  { to: '/admin', label: 'Administration', icon: IconHome, roles: ['admin'] },
   { to: '/support', label: 'Support', icon: IconLifeBuoy, roles: ['farmer', 'provider', 'admin'] },
 ];
 

@@ -3,6 +3,7 @@
 // claims, and admin remain 501 stubs — Phases 4-5.
 
 const express = require('express');
+require('express-async-errors');
 const cors = require('cors');
 
 const authRoutes = require('./src/routes/auth.routes');
@@ -17,8 +18,8 @@ const claimRoutes = require('./src/routes/claims.routes');
 const adminRoutes = require('./src/routes/admin.routes');
 
 const app = express();
-app.use(cors());
-app.use(express.json());
+app.use(cors({ origin: process.env.CLIENT_ORIGIN ? process.env.CLIENT_ORIGIN.split(',').map(x => x.trim()) : 'http://localhost:5173' }));
+app.use(express.json({ limit: '64kb' }));
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 
@@ -32,6 +33,12 @@ app.use('/api/ledger', ledgerRoutes);
 app.use('/api/schemes', schemeRoutes);
 app.use('/api/claims', claimRoutes);
 app.use('/api/admin', adminRoutes);
+
+app.use((err, req, res, next) => {
+  console.error('API request failed:', err.message);
+  if (res.headersSent) return next(err);
+  res.status(err.status || 500).json({ error: { code: 'INTERNAL_ERROR', message: process.env.NODE_ENV === 'production' ? 'Something went wrong. Please try again.' : err.message } });
+});
 
 const PORT = process.env.PORT || 4000;
 app.listen(PORT, () => console.log(`AgriAid backend on :${PORT}`));

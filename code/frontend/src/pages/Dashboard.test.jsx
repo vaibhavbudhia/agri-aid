@@ -33,7 +33,7 @@ describe('Dashboard', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByText(/meera/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/meera/i)).length).toBeGreaterThan(0);
     expect(screen.getByText(/active bookings/i)).toBeInTheDocument();
     expect(screen.getByText(/ready when you are/i)).toBeInTheDocument();
   });

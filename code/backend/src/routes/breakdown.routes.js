@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+router.param('id', require('../middleware/uuid'));
 const { requireAuth } = require('../middleware/auth.middleware');
 const {
   reportBreakdown,

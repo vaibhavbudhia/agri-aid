@@ -27,6 +27,7 @@ export default function ResourceSearch() {
   const [listMessage, setListMessage] = useState('');
   const [listSubmitting, setListSubmitting] = useState(false);
   const [availabilityFor, setAvailabilityFor] = useState(null);
+  const [editingResource, setEditingResource] = useState(null);
   const [availWindows, setAvailWindows] = useState([]);
   const [availStart, setAvailStart] = useState('');
   const [availEnd, setAvailEnd] = useState('');
@@ -38,7 +39,7 @@ export default function ResourceSearch() {
   }, []);
 
   const isProvider = profile?.role === 'provider';
-  const isFarmer = profile?.role !== 'provider';
+  const isFarmer = profile?.role === 'farmer';
 
   function loadResources() {
     setLoading(true);
@@ -126,6 +127,20 @@ export default function ResourceSearch() {
     setAvailWindows(d.results || []);
     setAvailStart('');
     setAvailEnd('');
+  }
+
+  async function updateListing(e) {
+    e.preventDefault();
+    try {
+      await apiRequest(`/resources/${editingResource.id}`, { method: 'PATCH', token, body: { type: editingResource.type, description: editingResource.description, usage_charge: Number(editingResource.usage_charge) } });
+      setEditingResource(null); loadResources();
+    } catch (err) { setError(err.message); }
+  }
+
+  async function retireListing(resource) {
+    if (!window.confirm(`Remove your ${resource.type} listing?`)) return;
+    try { await apiRequest(`/resources/${resource.id}`, { method: 'DELETE', token }); loadResources(); }
+    catch (err) { setError(err.message); }
   }
 
   if (!profile) return <Layout><p className="helper-text">Loading…</p></Layout>;
@@ -218,9 +233,7 @@ export default function ResourceSearch() {
             <div key={r.id}>
               <ResourceCard resource={r} onBook={setBookingFor} showBook={isFarmer} />
               {isProvider && (
-                <button type="button" className="btn btn-secondary btn-sm btn-block" style={{ marginTop: 8 }} onClick={() => openAvailability(r)}>
-                  Manage availability
-                </button>
+                <div className="provider-listing-actions"><button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditingResource({ ...r, usage_charge: r.usage_charge })}>Edit listing</button><button type="button" className="btn btn-danger btn-sm" onClick={() => retireListing(r)}>Remove</button><button type="button" className="btn btn-secondary btn-sm btn-block" onClick={() => openAvailability(r)}>Manage availability</button></div>
               )}
             </div>
           ))}
@@ -260,6 +273,8 @@ export default function ResourceSearch() {
           </form>
         </div>
       )}
+
+      {editingResource && <div className="panel"><h3>Edit listing</h3><form onSubmit={updateListing}><div className="field-row"><label className="field"><span className="field-label">Type</span><select className="select" value={editingResource.type} onChange={e=>setEditingResource({...editingResource,type:e.target.value})}>{TYPES.map(t=><option key={t} value={t}>{t}</option>)}</select></label><label className="field"><span className="field-label">Usage charge (₹/day)</span><input className="input" type="number" min="0" step="0.01" required value={editingResource.usage_charge} onChange={e=>setEditingResource({...editingResource,usage_charge:e.target.value})}/></label></div><label className="field"><span className="field-label">Description</span><textarea className="textarea" value={editingResource.description||''} onChange={e=>setEditingResource({...editingResource,description:e.target.value})}/></label><button className="btn btn-primary">Save changes</button><button className="btn btn-secondary" type="button" style={{marginLeft:8}} onClick={()=>setEditingResource(null)}>Cancel</button></form></div>}
 
       {availabilityFor && (
         <div className="panel">

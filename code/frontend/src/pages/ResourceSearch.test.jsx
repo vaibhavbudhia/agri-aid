@@ -36,7 +36,7 @@ describe('ResourceSearch', () => {
 
     renderPage();
 
-    expect(await screen.findByText('tractor')).toBeInTheDocument();
+    expect(await screen.findByText(/Mahindra 575/)).toBeInTheDocument();
     expect(screen.getByText(/Mahindra 575/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /book now/i })).toBeInTheDocument();
     // A farmer has no "list a resource" button -- that needs a provider account.

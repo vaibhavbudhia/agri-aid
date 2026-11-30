@@ -17,6 +17,8 @@ export default function Dashboard() {
   const [resources, setResources] = useState([]);
   const [breakdownQueue, setBreakdownQueue] = useState([]);
   const [error, setError] = useState('');
+  const [profileForm, setProfileForm] = useState(false);
+  const [profileMessage, setProfileMessage] = useState('');
 
   useEffect(() => {
     const token = localStorage.getItem('agriaid_token');
@@ -40,11 +42,23 @@ export default function Dashboard() {
   if (!profile) return <Layout narrow><p className="helper-text">Loading…</p></Layout>;
 
   const isProvider = profile.role === 'provider';
+  const isFarmer = profile.role === 'farmer';
   const activeBookings = bookings.filter((booking) => ['pending', 'accepted'].includes(booking.status));
   const completed = bookings.filter((booking) => booking.status === 'completed');
   const totalSpent = completed.reduce((sum, booking) => sum + Number(booking.usage_charge || 0), 0);
   const openRepairs = breakdownQueue.filter((request) => request.status === 'open').length;
   const firstName = profile.name.split(' ')[0];
+
+  async function saveProfile(e) {
+    e.preventDefault();
+    setProfileMessage('');
+    try {
+      const updated = await apiRequest('/profile', { method: 'PATCH', token: localStorage.getItem('agriaid_token'), body: { name: profile.name, region: profile.region } });
+      setProfile(updated);
+      setProfileMessage('Your profile has been updated.');
+      setProfileForm(false);
+    } catch (err) { setProfileMessage(err.message); }
+  }
 
   return <Layout wide>
     <section className="dashboard-hero">
@@ -58,7 +72,7 @@ export default function Dashboard() {
 
     <section className="stat-grid dashboard-stats">
       <div className="stat-card"><div className="stat-card-icon"><IconCalendar /></div><div className="stat-card-label">Active bookings</div><div className="stat-card-value">{activeBookings.length}</div><div className="stat-card-sub">Requests in progress</div></div>
-      {isProvider ? <><div className="stat-card"><div className="stat-card-icon"><IconBadge /></div><div className="stat-card-label">Open repair requests</div><div className="stat-card-value">{openRepairs}</div><div className="stat-card-sub">Ready to be picked up</div></div><div className="stat-card"><div className="stat-card-icon"><IconRupee /></div><div className="stat-card-label">Live listings</div><div className="stat-card-value">{resources.length}</div><div className="stat-card-sub">Visible to nearby farmers</div></div></> : <><div className="stat-card"><div className="stat-card-icon"><IconRupee /></div><div className="stat-card-label">Total spent</div><div className="stat-card-value">₹{totalSpent.toLocaleString()}</div><div className="stat-card-sub">On completed bookings</div></div><div className="stat-card"><div className="stat-card-icon"><IconClock /></div><div className="stat-card-label">Completed bookings</div><div className="stat-card-value">{completed.length}</div><div className="stat-card-sub">Equipment jobs finished</div></div></>}
+      {isProvider ? <><div className="stat-card"><div className="stat-card-icon"><IconBadge /></div><div className="stat-card-label">Open repair requests</div><div className="stat-card-value">{openRepairs}</div><div className="stat-card-sub">Ready to be picked up</div></div><div className="stat-card"><div className="stat-card-icon"><IconRupee /></div><div className="stat-card-label">Live listings</div><div className="stat-card-value">{resources.length}</div><div className="stat-card-sub">Visible to nearby farmers</div></div></> : <><div className="stat-card"><div className="stat-card-icon"><IconRupee /></div><div className="stat-card-label">{isFarmer ? 'Total spent' : 'Work nearby'}</div><div className="stat-card-value">{isFarmer ? `₹${totalSpent.toLocaleString()}` : 'Local'}</div><div className="stat-card-sub">{isFarmer ? 'On completed bookings' : 'Find opportunities in the labour exchange'}</div></div><div className="stat-card"><div className="stat-card-icon"><IconClock /></div><div className="stat-card-label">Completed bookings</div><div className="stat-card-value">{completed.length}</div><div className="stat-card-sub">Equipment jobs finished</div></div></>}
     </section>
 
     <section className="dashboard-content-grid">
@@ -70,6 +84,11 @@ export default function Dashboard() {
         <div className="action-card action-card--primary"><span className="action-card-icon">{isProvider ? '📋' : '🚜'}</span><h3>{isProvider ? 'Manage your work' : 'Need equipment?'}</h3><p>{isProvider ? 'Review listings, availability and incoming work requests.' : 'Browse local machinery and send a booking request in minutes.'}</p><Link className="btn btn-primary btn-sm" to="/resources">{isProvider ? 'My listings' : 'Find equipment'} →</Link></div>
         <div className="action-card"><span className="action-card-icon">🛠️</span><div><h3>Need help?</h3><p>Report a breakdown or reach local support.</p><Link to={isProvider ? '/repair-queue' : '/breakdowns'}>Open support →</Link></div></div>
       </aside>
+    </section>
+    <section className="card section-gap">
+      <div className="page-head"><div><div className="page-eyebrow">YOUR ACCOUNT</div><h2>Profile details</h2><p>Keep your name and region current so your community can coordinate with you.</p></div><button type="button" className="btn btn-secondary btn-sm" onClick={() => setProfileForm((open) => !open)}>{profileForm ? 'Cancel' : 'Edit profile'}</button></div>
+      {profileMessage && <p className={profileMessage.includes('updated') ? 'alert alert-success' : 'alert alert-error'}>{profileMessage}</p>}
+      {profileForm ? <form onSubmit={saveProfile} className="profile-edit-form"><label className="field"><span className="field-label">Name</span><input className="input" required value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} /></label><label className="field"><span className="field-label">Region / district</span><input className="input" value={profile.region || ''} onChange={(e) => setProfile({ ...profile, region: e.target.value })} /></label><button className="btn btn-primary">Save profile</button></form> : <p className="helper-text">{profile.name} · {profile.region || 'Region not set'}</p>}
     </section>
   </Layout>;
 }
