@@ -1,9 +1,11 @@
 // Resource search + booking screen (farmers), and the "list a resource"
 // form with availability windows (providers only -- a farmer who wants to
 // list equipment needs a separate provider account).
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Layout from '../components/Layout';
 import ResourceCard from '../components/ResourceCard';
+import DataTable from '../components/DataTable';
+import { IconGrid, IconSearch, IconTable, IconX } from '../components/icons';
 import apiRequest from '../api/client';
 
 const TYPES = ['tractor', 'harvester', 'pump', 'rotavator', 'trailer', 'service'];
@@ -12,6 +14,8 @@ export default function ResourceSearch() {
   const [profile, setProfile] = useState(null);
   const [resources, setResources] = useState([]);
   const [type, setType] = useState('');
+  const [search, setSearch] = useState('');
+  const [viewMode, setViewMode] = useState('grid');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -143,12 +147,99 @@ export default function ResourceSearch() {
     catch (err) { setError(err.message); }
   }
 
+  const filteredResources = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return resources;
+    return resources.filter((r) =>
+      [r.type, r.description, r.provider_name, r.provider_region]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [resources, search]);
+
+  const tableColumns = useMemo(
+    () => [
+      {
+        key: 'type',
+        label: 'Equipment',
+        sortable: true,
+        render: (r) => (
+          <div>
+            <div className="table-cell-title">{r.type}</div>
+            {r.description && <div className="table-cell-sub" style={{ maxWidth: 280 }}>{r.description}</div>}
+          </div>
+        ),
+      },
+      {
+        key: 'provider_name',
+        label: 'Provider & region',
+        sortable: true,
+        render: (r) => (
+          <div>
+            <div className="table-cell-title" style={{ fontWeight: 500 }}>{r.provider_name || 'Local provider'}</div>
+            <div className="table-cell-sub" style={{ marginTop: 0 }}>{r.provider_region || 'Region not specified'}</div>
+          </div>
+        ),
+      },
+      {
+        key: 'usage_charge',
+        label: 'Rate',
+        sortable: true,
+        sortValue: (r) => Number(r.usage_charge || 0),
+        render: (r) => <strong>₹{Number(r.usage_charge).toLocaleString()}/day</strong>,
+      },
+      {
+        key: 'times_booked',
+        label: 'Bookings',
+        sortable: true,
+        sortValue: (r) => Number(r.times_booked || 0),
+        render: (r) => <span className="helper-text">{r.times_booked || 0}× booked</span>,
+      },
+      {
+        key: 'actions',
+        label: 'Actions',
+        align: 'right',
+        stopPropagation: true,
+        render: (r) => (
+          <div className="table-actions">
+            {isFarmer && (
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => setBookingFor(r)}>
+                Book now
+              </button>
+            )}
+            {isProvider && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setEditingResource({ ...r, usage_charge: r.usage_charge })}
+                >
+                  Edit
+                </button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => openAvailability(r)}>
+                  Availability
+                </button>
+                <button type="button" className="btn btn-danger btn-sm" onClick={() => retireListing(r)}>
+                  Remove
+                </button>
+              </>
+            )}
+          </div>
+        ),
+      },
+    ],
+    [isFarmer, isProvider]
+  );
+
   if (!profile) return <Layout><p className="helper-text">Loading…</p></Layout>;
 
   return (
     <Layout wide>
       <div className="page-head">
         <div>
+          <div className="page-eyebrow">{isProvider ? 'INVENTORY' : 'MARKETPLACE'}</div>
           <h1>{isProvider ? 'Your listings' : 'Find a resource'}</h1>
           <p>{isProvider ? 'Manage the equipment and services you offer.' : 'Browse equipment and services other farmers in your area have listed.'}</p>
         </div>
@@ -206,12 +297,57 @@ export default function ResourceSearch() {
         </div>
       )}
 
-      <div className="field" style={{ marginTop: 24, maxWidth: 240 }}>
-        <label className="field-label" htmlFor="type-filter">Filter by type</label>
-        <select id="type-filter" className="select" value={type} onChange={(e) => setType(e.target.value)}>
-          <option value="">All types</option>
-          {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-        </select>
+      <div className="filter-bar">
+        <div className="filter-bar-group">
+          <div className="search-input-wrap">
+            <IconSearch />
+            <input
+              type="search"
+              className="input"
+              placeholder="Search make, provider, region…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button
+                type="button"
+                className="search-clear-btn"
+                aria-label="Clear search"
+                onClick={() => setSearch('')}
+              >
+                <IconX />
+              </button>
+            )}
+          </div>
+          <div className="field" style={{ maxWidth: 210, marginBottom: 0 }}>
+            <label className="field-label" htmlFor="type-filter" style={{ display: 'none' }}>Filter by type</label>
+            <select id="type-filter" className="select" value={type} onChange={(e) => setType(e.target.value)}>
+              <option value="">All types</option>
+              {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="filter-bar-right">
+          <span className="helper-text">
+            {loading ? 'Checking nearby availability…' : `${filteredResources.length} ${filteredResources.length === 1 ? 'listing' : 'listings'} shown`}
+          </span>
+          <div className="view-toggle" role="group" aria-label="View mode">
+            <button
+              type="button"
+              className={`view-toggle-btn${viewMode === 'grid' ? ' is-active' : ''}`}
+              onClick={() => setViewMode('grid')}
+            >
+              <IconGrid /> Cards
+            </button>
+            <button
+              type="button"
+              className={`view-toggle-btn${viewMode === 'table' ? ' is-active' : ''}`}
+              onClick={() => setViewMode('table')}
+            >
+              <IconTable /> Table
+            </button>
+          </div>
+        </div>
       </div>
 
       {error && <p className="alert alert-error">{error}</p>}
@@ -227,9 +363,17 @@ export default function ResourceSearch() {
         <div className="empty-state">
           {isProvider ? "You haven't listed anything yet." : `No resources listed yet${type ? ` for "${type}"` : ''}.`}
         </div>
+      ) : filteredResources.length === 0 ? (
+        <div className="empty-state">No listings match "{search}".</div>
+      ) : viewMode === 'table' ? (
+        <DataTable
+          columns={tableColumns}
+          rows={filteredResources}
+          defaultSort={{ key: 'usage_charge', dir: 'asc' }}
+        />
       ) : (
         <div className="equipment-grid">
-          {resources.map((r) => (
+          {filteredResources.map((r) => (
             <div key={r.id}>
               <ResourceCard resource={r} onBook={setBookingFor} showBook={isFarmer} />
               {isProvider && (
