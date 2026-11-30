@@ -36,8 +36,8 @@ The app uses client-side routing, so direct links such as `/ledger` need a rewri
 { "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }
 ```
 
-## 4. Continuous integration (proposed)
-Suggested `.github/workflows/ci.yml` (Postgres service, migrate, backend tests, frontend build and tests):
+## 4. Continuous integration
+A workflow is provided at `.github/workflows/ci.yml` (shown here for reference) (Postgres service, migrate, backend tests, frontend build and tests):
 ```yaml
 name: CI
 on: [push, pull_request]
@@ -63,7 +63,7 @@ jobs:
       - run: npm ci && npm run build && npm test
         working-directory: code/frontend
 ```
-The frontend job will fail until the two failing tests described in [TESTING.md](TESTING.md) are fixed.
+The frontend job fails until the two failing frontend tests described in [TESTING.md](TESTING.md) are fixed. The backend job needs no secrets: it uses a throwaway Postgres service container.
 
 ## 5. Post-deployment verification
 - [ ] `GET /api/health` returns `{"status":"ok"}`

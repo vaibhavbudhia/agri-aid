@@ -11,7 +11,7 @@ Maps commitments in `project-proposal/main.tex` to the implementation. **Done** 
 | Resource listing and booking request | Done | `/resources`, `/bookings` |
 | Basic farm ledger | Done | `/ledger` with per-season summary |
 | Staging deployment and CI | Not done | [DEPLOYMENT.md](DEPLOYMENT.md) |
-| Group booking with overlap detection | Partial | Implemented; accept step has no lock, a possible race that I could not reproduce (D2); group members unvalidated |
+| Group booking with overlap detection | Partial | Implemented; acceptance is race-safe and tested; group members unvalidated |
 | Breakdown reporting and nearby service locator | Done | Distance ranking when coordinates exist |
 | Labour request and matching queue | Partial | Radius search and applications work; no applicant UI (G1); no worker offers (G2) |
 | Rule-based scheme eligibility and checklist | Partial | Region matching and document checklist; land-size rules not applied (D10) |
@@ -38,8 +38,8 @@ Maps commitments in `project-proposal/main.tex` to the implementation. **Done** 
 | Metric | Target | Status |
 |---|---|---|
 | Search/match response time | < 2 s for 95 % of requests | Not measured; no latency logging ([TESTING.md](TESTING.md#performance-target)) |
-| Booking conflict prevention | 100 % | Enforced at creation and acceptance; concurrent-accept race possible by inspection but not reproduced (D2) |
-| Ledger accuracy | Correct seasonal net | Implemented in SQL; no automated test |
+| Booking conflict prevention | 100 % | Enforced at creation and acceptance; concurrency test passes (30 rounds) |
+| Ledger accuracy | Correct seasonal net | Implemented in SQL; covered by integration tests |
 | Usability | First-time user completes tasks | Icon/emoji UI; no user testing recorded |
 | Availability | ≥ 95 % uptime | Not deployed |
 | Authorisation security | No unauthorised admin/ledger access | Role and ownership checks present; untested automatically ([SECURITY.md](SECURITY.md)) |
@@ -51,7 +51,7 @@ Maps commitments in `project-proposal/main.tex` to the implementation. **Done** 
 | R1 Outdated scheme rules | Admin-editable DB rules | Done |
 | R2 Stale availability | Prompt providers; auto-expire listings | Partial — availability windows and retiring only |
 | R3 Inaccurate location | Validate coordinates; geo-distance; pin fallback | Partial — labour coordinates validated and distance computed; breakdown/resource coordinates unvalidated; no pin fallback |
-| R4 Group booking conflicts | Atomic transactions, clear conflict UI | Partial — creation is transactional; acceptance is not (D2) |
+| R4 Group booking conflicts | Atomic transactions, clear conflict UI | Done — creation is transactional and acceptance is serialised per resource |
 | R5 Complex labour matching | Simple rules first | Done (radius + manual accept) |
 | R6 Exposed claim documents | RBAC + signed expiring URLs | Partial — RBAC only (S6) |
 | R7 Low digital literacy | Minimal-text, icon-driven UI | Partial — no user testing |

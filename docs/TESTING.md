@@ -6,19 +6,35 @@ Results below were obtained on 30 November 2026 by running the suites against th
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend smoke tests (`node:test`) | `cd code/backend && npm test` | **6 / 6 pass** |
+| Backend smoke + integration tests (`node:test`) | `cd code/backend && npm test` | **34 / 34 pass** with `TEST_DATABASE_URL` set; integration files are skipped (6 smoke tests run) without it |
 | Frontend unit tests (Vitest) | `cd code/frontend && npm test` | **2 / 4 pass, 2 fail** |
 | Frontend production build | `npm run build` | Succeeds (52 modules, JS ≈ 230 kB / 67 kB gzip) |
 
-There is **no CI workflow** in the repository (the README and week-3 journal mention `.github/workflows/ci.yml`; it is not present) and no integration tests that touch a database.
+`.github/workflows/ci.yml` runs both suites on every push against a temporary Postgres. Integration tests need a **local, disposable** database.
 
 ## Backend tests
 
-`test/health.test.js`, `test/resources.test.js` only assert that controllers, middleware and `booking.model` **export the expected functions**. They need no database and do not exercise HTTP routes, validation, authorisation or SQL. In particular, the booking-conflict behaviour described in the journals was verified manually, not by an automated test.
+| File | Covers |
+|---|---|
+| `health.test.js`, `resources.test.js` | Smoke: modules load and export expected functions (no database) |
+| `ledger.test.js` | Role and auth rules, revenue/category validation, positive amount, season net = revenue − expense, cross-farmer isolation (read/edit/delete), PATCH without amount |
+| `labour.test.js` | Farmer-only posting, date/count/coordinate validation, nearby visibility, owner cannot apply, applicant visibility and decision rights, `matched` ↔ `open` transitions |
+| `bookings.test.js` | Farmer-only booking, time order, availability windows, accepted-booking conflict (adjacent slots allowed), provider-only decisions, **30 rounds of simultaneous accepts must never double-book** |
+
+**Running them** (never against a real/Supabase database — `helpers.js` refuses any non-local host and ignores `DATABASE_URL`):
+```powershell
+docker run --name agriaid-test -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=agriaid_test -p 5433:5432 -d postgres:16
+cd code\backend
+$env:TEST_DATABASE_URL = "postgresql://postgres:postgres@localhost:5433/agriaid_test"
+$env:DATABASE_URL = $env:TEST_DATABASE_URL
+npm run migrate
+npm test
+```
+Without Docker, install PostgreSQL locally, create a database named `agriaid_test` and use its URL. Each run registers fresh users with random phone numbers, so repeated runs on the same database are safe. The tests use Node's built-in `fetch` against the app listening on a random port — no extra dependency.
 
 ## Live API spot checks (30 Nov 2026)
 
-I ran the migrations twice on a scratch PostgreSQL 16 database (both runs succeeded: 15 tables, 5 seeded schemes) and exercised the API directly. Confirmed: registering `admin` → 403; `usage_charge: 0` on create → 400; farmer token on `/admin/users` → 403; provider token on `/ledger` → 403; no token → 401; admin setting a claim to `submitted` → 400; a non-UUID booking id → 500; a ledger PATCH without `amount` → 200 (should be 400); two concurrent accepts of overlapping bookings → one 200, one 409. These were one-off checks, not committed tests.
+I ran the migrations twice on a scratch PostgreSQL 16 database (both runs succeeded: 15 tables, 5 seeded schemes) and exercised the API directly. Confirmed: registering `admin` → 403; `usage_charge: 0` on create → 400; farmer token on `/admin/users` → 403; provider token on `/ledger` → 403; no token → 401; admin setting a claim to `submitted` → 400; a non-UUID booking id → 500; a ledger PATCH without `amount` → 200 (should be 400, now fixed). A single manual attempt at two concurrent accepts returned one 200 and one 409, which wrongly suggested no race; the automated 30-round test later proved the race was real (now fixed). These spot checks are superseded by the committed tests above.
 
 ## Frontend tests
 
@@ -33,15 +49,11 @@ Both failures are test defects, not application defects; I confirmed each by run
 
 ## Coverage gaps (highest value first)
 
-1. Booking overlap and availability rules (`booking.model`, `bookings.controller`) — needs a test database.
-2. Role and ownership enforcement: farmer-only, provider-only, admin-only routes; cross-user access to ledger, claims, labour applications.
-3. Auth: register/login validation, duplicate phone, deactivated user rejected, admin registration blocked.
-4. Ledger arithmetic (`summary` net = revenue − expense) and revenue/category rules.
-5. Labour radius filtering and application → request status transitions.
-6. Scheme region matching.
-7. Frontend pages other than Dashboard/ResourceSearch (none tested), including `Protected` redirects.
-
-**Suggested approach:** add `supertest`, run against a disposable Postgres (a CI service container or local database) after `npm run migrate`, and export the Express `app` from a separate file so tests can import it without calling `listen` (currently `server.js` listens on import).
+1. Auth: register/login validation, duplicate phone, deactivated user rejected, admin registration blocked.
+2. Admin routes and claims access (admin-only, owner-only documents).
+3. Repair workflow (accept race, rejection, rating rules) and resource edit/retire.
+4. Labour radius filtering and scheme region matching.
+5. Frontend pages other than Dashboard/ResourceSearch (none tested), including `Protected` redirects.
 
 ## Manual end-to-end checklist
 

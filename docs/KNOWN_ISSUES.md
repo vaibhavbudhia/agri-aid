@@ -6,14 +6,22 @@ Every item was found by reading the source or running the suites on 30 November 
 
 | # | Where | Problem | Suggested fix |
 |---|---|---|---|
-| D2 | `bookings.controller.js` | **Potential race, not reproduced.** Accepting a booking is a plain check followed by an update with no lock, so by inspection two overlapping requests accepted at the same instant could both succeed (S3). A test firing two concurrent accepts returned one `200` and one `409`, so the conflict check worked in that run; the window is small and timing-dependent | Transaction + advisory lock, or an exclusion constraint; add a concurrency test |
-| D3 | `ledger.controller.js` (PATCH) | A missing `amount` becomes `Number(undefined)` = `NaN`; `NaN <= 0` is false, so validation passes. Verified: the request returns **200** instead of 400 and the `NaN` is passed to the database | Use `!(Number(amount) > 0)` (POST is protected by an earlier `!amount` check) |
+| D1 | `AdminDashboard.jsx` ↔ `admin.controller.js` | The claim status dropdown offers **Submitted**, but `PATCH /admin/claims/:id` rejects `submitted` (400, verified). Choosing it shows an error | Remove the option from the UI or allow the status in the controller |
 | D4 | `resources.controller.js` | `POST /resources` treats `usage_charge: 0` as missing (400) while `PATCH` allows 0; `latitude`/`longitude` of `0` are stored as null (`\|\|`) | Check `== null`, not falsiness; same in `breakdown.model`, `claim` controller |
+| D5 | Several routes | Non-UUID path ids cause a Postgres error → 500 (S8). Verified with `PATCH /bookings/abc` | Validate ids |
 | D6 | `Dashboard.jsx` | A provider's "Live listings" counts only the three listings fetched for the preview, so it never exceeds 3. "Total spent" sums `usage_charge` of completed bookings without multiplying by days | Fetch counts separately; compute cost from the booking duration |
+| D7 | `Navbar.jsx`, `ResourceSearch.jsx` | Admins see *Explore equipment* and *Report breakdown* in the sidebar, and **Book now** appears for any non-provider who opens the resources page, though the API allows only farmers → every attempt returns 403 | Hide these for non-farmers |
 | D8 | `breakdown.model.js` | `reject` and `updateStatus` do not check the current status, so an assignee can reopen or change a resolved job; ratings can be overwritten | Enforce allowed transitions (S10) |
 | D9 | `labour.controller.js` / model | A request becomes `matched` after the *first* accepted applicant even if `workers_needed` is larger; `completed` status is never set | Compare accepted count with `workers_needed`; add a completion action |
 | D10 | `schemes.model.js` | Region match is an exact, case-sensitive string comparison (`"punjab"` ≠ `"Punjab"`) and `maxLandSize`/`minLandSize` are shown but not applied | Normalise regions; apply land-size rules using farmer land size |
 | D11 | `ResourceSearch.test.jsx`, `Dashboard.test.jsx` | Two frontend tests fail because of test defects ([TESTING.md](TESTING.md)) | Wait for the description text; use `findAllByText` |
+
+## Resolved
+
+| # | Fix |
+|---|---|
+| D2 | Booking acceptance was a check-then-update with no lock. An automated test (30 rounds of two simultaneous accepts) produced a double booking in 18 of 30 rounds, so the race was real. `booking.model.accept` now takes a per-resource advisory lock inside a transaction; the test passes repeatedly |
+| D3 | Ledger PATCH without `amount` returned 200; it now returns 400 (`!(Number(amount) > 0)`) |
 
 ## B. Specified but not wired up
 
@@ -51,8 +59,8 @@ Every item was found by reading the source or running the suites on 30 November 
 
 ## D. Suggested priority
 1. Rotate credentials and stop shipping `.env` (S1); require `JWT_SECRET` (S2).
-2. Add integration tests, including a concurrent-accept test, and make booking acceptance race-safe (D2).
-3. Fix D1, D3, D4, D7 (quick wins) and the two failing frontend tests (D11).
+2. Extend integration tests to resources, claims, schemes, admin and repairs (bookings, ledger and labour are covered).
+3. Fix D1, D4, D7 (quick wins) and the two failing frontend tests (D11).
 4. Add labour applicant review UI (G1) and routed profile page with farm details (G3) so scheme matching is meaningful.
 5. Private storage for claim documents (G4, S6).
 6. Update the README and add CI ([DEPLOYMENT.md](DEPLOYMENT.md)).

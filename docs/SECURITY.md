@@ -25,7 +25,7 @@ Severity is the reviewer's judgement for a public deployment. IDs are referenced
 |---|---|---|---|
 | S1 | **High** | The project archive contains a populated `code/backend/.env` with a real Supabase connection string and JWT secret. It is git-ignored, but any zip/share of the folder leaks it | Treat as exposed if the archive left the team: rotate the Supabase database password and `JWT_SECRET`; share archives without `.env`; keep only `.env.example` |
 | S2 | **High** | If `JWT_SECRET` is unset, the code silently falls back to the public string `dev-secret-change-in-production` (in both `auth.controller.js` and `auth.middleware.js`), letting anyone forge tokens | Fail at startup when `JWT_SECRET` is missing and `NODE_ENV=production` |
-| S3 | Medium (potential) | Possible double-booking race: when a provider accepts a booking the overlap check (`hasConflict`) is a plain `SELECT` followed by an `UPDATE`, with no lock or transaction, so two simultaneous accepts of overlapping requests could both succeed by inspection. I tried two concurrent accepts and the second was correctly refused (409), so this is **not reproduced**; the window is narrow. The `FOR UPDATE` in `create` only locks already-accepted rows, so it does not serialise pending requests | Wrap accept in a transaction with an advisory lock per resource, or add a Postgres exclusion constraint (`btree_gist`) on accepted bookings |
+| S3 | ~~Medium~~ Fixed | Double-booking race on accepting bookings: reproduced by test (18/30 rounds); fixed with a per-resource advisory lock in `booking.model.accept` | Optionally add a Postgres exclusion constraint (`btree_gist`) as a second line of defence |
 | S4 | Medium | No rate limiting or lockout on `/auth/login` and `/auth/register`; no password policy (any non-empty string), no phone-format validation | Add `express-rate-limit`, minimum password length, phone normalisation/validation |
 | S5 | Medium | JWT stored in `localStorage`: any XSS can steal it. React escapes output by default and no `dangerouslySetInnerHTML` is used, which lowers the risk | Keep it that way; consider httpOnly cookies + CSRF protection and shorter token lifetime with refresh |
 | S6 | Medium | Claim documents are arbitrary URL strings; there is no storage, signing, URL scheme check or access control (the proposal required private storage and signed expiring URLs — risk R6) | Use Supabase Storage with private buckets and signed URLs; validate `https:` URLs; do not display unchecked URLs as links |
@@ -42,7 +42,7 @@ Severity is the reviewer's judgement for a public deployment. IDs are referenced
 - [ ] `NODE_ENV=production`; `CLIENT_ORIGIN` set to the exact frontend origin only
 - [ ] Database user has least privilege; Supabase network restrictions/SSL on
 - [ ] Rate limiting and `helmet` enabled (S4, S7)
-- [ ] Booking acceptance made race-safe and covered by a concurrency test (S3)
+- [x] Booking acceptance made race-safe and covered by a concurrency test (S3)
 - [ ] Claim document storage moved to private, signed URLs (S6)
 - [ ] Dependency audit: `npm audit` in both packages; keep `package-lock.json` committed
 - [ ] Backups enabled for the database; test a restore

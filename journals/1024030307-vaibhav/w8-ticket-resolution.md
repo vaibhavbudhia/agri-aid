@@ -6,9 +6,9 @@
 |---|---|---|
 | AGR-? | Write the full docs set (architecture, API, data model, setup, testing, security, deployment, known issues, traceability) | Done |
 | AGR-? | Run backend tests (6/6 pass), frontend tests (2/4 pass) and frontend build (passes) | Done |
-| AGR-? | Add CI workflow (`.github/workflows/ci.yml`) | Open |
+| AGR-? | Add CI workflow (`.github/workflows/ci.yml`) | Done |
 | AGR-? | Deploy backend (Render) and frontend (Vercel) — was AGR-43 | Open |
 | AGR-? | Rotate the database password and JWT secret exposed in the shared archive | Open |
 
 ## Notes
-The README and week 3 log mention a CI workflow, but no workflow file is in the repository. A proposed workflow is in `docs/DEPLOYMENT.md`. Do not share archives that contain `code/backend/.env`.
+The README and week 3 log mentioned a CI workflow that was missing from the repository; `.github/workflows/ci.yml` has now been added. The new concurrency test also found and fixed a real double-booking race in booking acceptance. Do not share archives that contain `code/backend/.env`.

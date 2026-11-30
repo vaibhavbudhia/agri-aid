@@ -64,6 +64,41 @@ async function create({ resourceId, farmerId, startTime, endTime, isGroupBooking
   }
 }
 
+// Accepts a booking atomically. A per-resource advisory lock serialises concurrent
+// accepts, so two overlapping requests can never both become 'accepted'.
+// Returns { notFound: true } | { conflict: true } | { booking }.
+async function accept(id) {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: found } = await client.query('SELECT * FROM bookings WHERE id = $1', [id]);
+    if (!found[0]) {
+      await client.query('ROLLBACK');
+      return { notFound: true };
+    }
+    const b = found[0];
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [String(b.resource_id)]);
+    const { rows: clash } = await client.query(
+      `SELECT id FROM bookings
+       WHERE resource_id = $1 AND status = 'accepted' AND id <> $2
+         AND start_time < $4 AND end_time > $3`,
+      [b.resource_id, id, b.start_time, b.end_time]
+    );
+    if (clash.length > 0) {
+      await client.query('ROLLBACK');
+      return { conflict: true };
+    }
+    const { rows } = await client.query(`UPDATE bookings SET status = 'accepted' WHERE id = $1 RETURNING *`, [id]);
+    await client.query('COMMIT');
+    return { booking: rows[0] };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 async function findById(id) {
   const { rows } = await db.query('SELECT * FROM bookings WHERE id = $1', [id]);
   return rows[0] || null;
@@ -112,4 +147,4 @@ async function listForFarmer(farmerId) {
   return rows;
 }
 
-module.exports = { hasConflict, create, findById, updateStatus, listGroupMembers, listForProvider, listForFarmer };
+module.exports = { hasConflict, create, accept, findById, updateStatus, listGroupMembers, listForProvider, listForFarmer };

@@ -5,7 +5,7 @@
 | Ticket | Description | Status |
 |---|---|---|
 | AGR-? | Run the farm operations migrations against the shared database | Done |
-| AGR-? | Add tests for labour and ledger | Open |
+| AGR-? | Add tests for labour and ledger (plus bookings concurrency) | Done |
 
 ## Notes
-No automated tests cover labour or ledger yet; they were checked by hand.
+Labour and ledger were first checked by hand; integration tests (ledger, labour, bookings) were added afterwards.

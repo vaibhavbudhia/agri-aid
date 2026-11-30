@@ -24,7 +24,7 @@ The proposal named Tailwind CSS; the implementation uses a hand-written styleshe
 ## Backend
 
 ### Request lifecycle
-1. `server.js` applies CORS (`CLIENT_ORIGIN`), `express.json({ limit: '64kb' })`, then mounts ten routers under `/api`.
+1. `app.js` (started by `server.js`; tests import `app.js` directly) applies CORS (`CLIENT_ORIGIN`), `express.json({ limit: '64kb' })`, then mounts ten routers under `/api`.
 2. Routers attach `requireAuth` to protected paths (the whole `/admin` router also requires `role === 'admin'`).
 3. **Controllers** validate input, enforce role/ownership, call model functions and shape the response.
 4. **Models** contain parameterised SQL (`$1…`) only — no string-built user input.
@@ -47,7 +47,7 @@ Newer controllers/models (labour, ledger, claims, schemes, admin) are written in
 - Roles are exclusive: a farmer cannot list equipment, a provider cannot book.
 
 ### Key algorithms
-- **Booking conflict detection** (`booking.model.js`): inside a transaction, select accepted bookings on the resource where `start_time < new_end AND end_time > new_start` with `FOR UPDATE`; any hit → rollback and 409. Acceptance re-runs the check. Because only accepted bookings are locked, two pending requests can both be created and the provider's accept step is the arbiter; that accept step is a plain check-then-update (see D2 in [KNOWN_ISSUES.md](KNOWN_ISSUES.md)). Availability windows are validated first.
+- **Booking conflict detection** (`booking.model.js`): inside a transaction, select accepted bookings on the resource where `start_time < new_end AND end_time > new_start` with `FOR UPDATE`; any hit → rollback and 409. Acceptance re-runs the check. Because only accepted bookings are locked, two pending requests can both be created and the provider's accept step is the arbiter; `accept` therefore runs in a transaction holding `pg_advisory_xact_lock` on the resource, so overlapping accepts are serialised. Availability windows are validated first.
 - **Nearby mechanics** (`breakdown.model.js`): providers owning a `service` listing, with aggregated rating/job counts; when the report has coordinates, haversine distance is computed in JavaScript and results sorted ascending.
 - **Nearby labour** (`labour.model.js`): spherical-law-of-cosines distance in SQL, filtered by `radius_km` when coordinates are supplied; ordered by distance (nulls last), then work date.
 - **Ledger summary**: single `GROUP BY crop_cycle` query with `FILTER` aggregates for revenue, expense and net.

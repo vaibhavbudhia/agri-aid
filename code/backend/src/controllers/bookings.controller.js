@@ -65,13 +65,16 @@ async function updateBookingStatus(req, res) {
     return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'only the resource provider can update this booking' } });
   }
 
-  // If accepting, re-check for conflicts against OTHER accepted bookings
-  // (in case two pending requests overlapped and both are being accepted).
+  // Accepting goes through an atomic, per-resource-locked check (see booking.model accept).
   if (status === 'accepted') {
-    const conflict = await bookingModel.hasConflict(booking.resource_id, booking.start_time, booking.end_time);
-    if (conflict) {
+    const result = await bookingModel.accept(id);
+    if (result.conflict) {
       return res.status(409).json({ error: { code: 'BOOKING_CONFLICT', message: 'another accepted booking already overlaps this window' } });
     }
+    if (result.notFound) {
+      return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'booking not found' } });
+    }
+    return res.json(result.booking);
   }
 
   const updated = await bookingModel.updateStatus(id, status);
