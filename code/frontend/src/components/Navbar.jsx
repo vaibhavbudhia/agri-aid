@@ -47,8 +47,9 @@ export default function Navbar() {
   }, [location.pathname]);
 
   function logout() {
+    const isAdmin = profile?.role === 'admin';
     localStorage.removeItem('agriaid_token');
-    navigate('/login');
+    navigate(isAdmin ? '/admin/login' : '/login');
   }
 
   const role = profile?.role || 'farmer';

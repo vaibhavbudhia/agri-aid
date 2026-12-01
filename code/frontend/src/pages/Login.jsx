@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import apiRequest from '../api/client';
 import { IconSprout } from '../components/icons';
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -17,7 +18,8 @@ export default function Login() {
     try {
       const data = await apiRequest('/auth/login', { method: 'POST', body: { phone, password } });
       localStorage.setItem('agriaid_token', data.token);
-      navigate('/dashboard');
+      const target = location.state?.from || (data.role === 'admin' ? '/admin' : '/dashboard');
+      navigate(target);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -80,6 +82,9 @@ export default function Login() {
           </form>
           <p className="helper-text auth-footer">
             New here? <Link to="/register">Create an account</Link>
+          </p>
+          <p className="helper-text auth-footer auth-footer--subtle">
+            Administrator? <Link to="/admin/login">Admin login</Link>
           </p>
         </div>
       </main>

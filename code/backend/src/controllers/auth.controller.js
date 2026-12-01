@@ -61,4 +61,34 @@ async function login(req, res) {
   res.json({ token, role: user.role });
 }
 
-module.exports = { register, login };
+async function adminLogin(req, res) {
+  const { identifier, phone, email, password } = req.body || {};
+  const loginId = String(identifier || phone || email || '').trim();
+
+  if (!loginId || !password) {
+    return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'phone or email and password are required' } });
+  }
+
+  const user = await userModel.findByPhoneOrEmail(loginId);
+  if (!user || user.is_active === false) {
+    return res.status(401).json({ error: { code: 'INVALID_CREDENTIALS', message: 'invalid credentials' } });
+  }
+
+  const valid = await bcrypt.compare(password, user.password_hash);
+  if (!valid) {
+    return res.status(401).json({ error: { code: 'INVALID_CREDENTIALS', message: 'invalid credentials' } });
+  }
+
+  if (user.role !== 'admin') {
+    return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'This login is restricted to administrator accounts.' } });
+  }
+
+  const token = signToken(user);
+  res.json({
+    token,
+    role: user.role,
+    user: { id: user.id, name: user.name, phone: user.phone, email: user.email, role: user.role },
+  });
+}
+
+module.exports = { register, login, adminLogin };

@@ -3,6 +3,7 @@
 
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Login from './pages/Login';
+import AdminLogin from './pages/AdminLogin';
 import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import ResourceSearch from './pages/ResourceSearch';
@@ -19,12 +20,12 @@ import AdminDashboard from './pages/AdminDashboard';
 function Protected({ children, admin = false }) {
   const location = useLocation();
   const token = localStorage.getItem('agriaid_token');
-  if (!token) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!token) return <Navigate to={admin ? '/admin/login' : '/login'} replace state={{ from: location.pathname }} />;
   if (admin) {
     try {
       const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
       if (payload.role !== 'admin') return <Navigate to="/dashboard" replace />;
-    } catch { return <Navigate to="/login" replace />; }
+    } catch { return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />; }
   }
   return children;
 }
@@ -35,6 +36,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/admin/login" element={<AdminLogin />} />
         <Route path="/register" element={<Register />} />
         <Route path="/dashboard" element={<Protected><Dashboard /></Protected>} />
         <Route path="/resources" element={<Protected><ResourceSearch /></Protected>} />
